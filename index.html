@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Buổi 1: Thử Thách Liên Kết Chiến Lược</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f9ff;
+            background-image: radial-gradient(#bae6fd 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .draggable-item {
+            touch-action: none;
+            cursor: grab;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+            transform: scale(1.05) rotate(3deg);
+            box-shadow: 0 15px 30px -5px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .drop-zone {
+            transition: background-color 0.3s, border-color 0.3s, transform 0.3s;
+        }
+        .drop-zone.over {
+            background-color: #dbeafe;
+            border-color: #3b82f6;
+            transform: scale(1.02);
+        }
+        .feedback {
+            transition: opacity 0.5s, transform 0.5s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .shake-error {
+            animation: shake 0.5s ease-in-out;
+        }
+        .modal {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-6xl mx-auto bg-white p-8 rounded-2xl shadow-2xl border border-slate-200 relative">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-6 border-b pb-4">
+            <div>
+                <h1 class="text-3xl font-extrabold text-blue-800">Game: Liên Kết Chiến Lược</h1>
+                <p class="text-slate-600 mt-1">Kéo thả "Hành Động" vào "Mục Tiêu" phù hợp để ghi điểm!</p>
+            </div>
+            <div class="text-right">
+                <div class="text-lg font-bold text-slate-700">ĐIỂM SỐ: <span id="score" class="text-blue-600">0</span></div>
+                <div class="text-lg font-bold text-slate-700">THỜI GIAN: <span id="timer" class="text-red-600">60</span>s</div>
+            </div>
+        </div>
+        
+        <!-- Game Area -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Drop Zones - Business Goals -->
+            <div class="space-y-6">
+                <h2 class="text-xl font-semibold text-center text-slate-700">Mục Tiêu Kinh Doanh</h2>
+                <div id="goal1" data-goal="innovation" class="drop-zone border-2 border-dashed border-slate-300 rounded-lg p-4 min-h-[120px] bg-slate-50"><h3 class="font-bold text-slate-800">Tăng cường Đổi mới, Sáng tạo Sản phẩm mới</h3><div class="dropped-items mt-2"></div></div>
+                <div id="goal2" data-goal="sales" class="drop-zone border-2 border-dashed border-slate-300 rounded-lg p-4 min-h-[120px] bg-slate-50"><h3 class="font-bold text-slate-800">Tăng trưởng Doanh số Bán hàng 200%</h3><div class="dropped-items mt-2"></div></div>
+                <div id="goal3" data-goal="retention" class="drop-zone border-2 border-dashed border-slate-300 rounded-lg p-4 min-h-[120px] bg-slate-50"><h3 class="font-bold text-slate-800">Giữ chân các Kỹ sư phần mềm chủ chốt</h3><div class="dropped-items mt-2"></div></div>
+            </div>
+
+            <!-- Draggable Items - Rewards Actions -->
+            <div id="draggable-container" class="space-y-4 bg-slate-100 p-4 rounded-lg">
+                 <h2 class="text-xl font-semibold text-center text-slate-700 mb-4">Hành Động Đãi Ngộ</h2>
+                <div id="action1" draggable="true" data-goal="sales" class="draggable-item bg-green-100 border border-green-300 text-green-800 p-4 rounded-lg shadow">Chính sách thưởng hoa hồng đột phá theo doanh số.</div>
+                <div id="action2" draggable="true" data-goal="retention" class="draggable-item bg-purple-100 border border-purple-300 text-purple-800 p-4 rounded-lg shadow">Chương trình thưởng cổ phiếu (ESOP) dài hạn.</div>
+                <div id="action3" draggable="true" data-goal="innovation" class="draggable-item bg-yellow-100 border border-yellow-300 text-yellow-800 p-4 rounded-lg shadow">Thưởng nóng cho các ý tưởng/sáng chế sản phẩm mới.</div>
+                <div id="action4" draggable="true" data-goal="distractor" class="draggable-item bg-gray-100 border border-gray-300 text-gray-800 p-4 rounded-lg shadow">Tăng 5% lương đồng đều cho tất cả nhân viên.</div>
+            </div>
+        </div>
+        
+        <!-- Modal Overlay -->
+        <div id="modal" class="modal absolute inset-0 bg-white bg-opacity-95 flex items-center justify-center flex-col p-8 text-center rounded-2xl opacity-0 transform scale-95 pointer-events-none">
+            <h2 id="modal-title" class="text-5xl font-extrabold text-blue-800 mb-4">Bắt đầu!</h2>
+            <p id="modal-text" class="text-xl text-slate-600 mb-8">Bạn có 60 giây để liên kết đúng các hành động đãi ngộ. Mỗi lựa chọn đúng được 100 điểm, sai bị trừ 25 điểm. Sẵn sàng chưa?</p>
+            <button id="start-reset-btn" class="bg-blue-600 text-white font-bold py-3 px-8 text-lg rounded-lg hover:bg-blue-700 transition-transform hover:scale-105">Bắt đầu chơi</button>
+        </div>
+    </div>
+
+    <script>
+        const draggables = document.querySelectorAll('.draggable-item');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        const draggableContainer = document.getElementById('draggable-container');
+        const startResetButton = document.getElementById('start-reset-btn');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalText = document.getElementById('modal-text');
+        const scoreEl = document.getElementById('score');
+        const timerEl = document.getElementById('timer');
+
+        let score = 0;
+        let timer = 60;
+        let timerInterval;
+        let correctMatches = 0;
+        let audioContext;
+        
+        const originalPositions = new Map();
+        draggables.forEach(d => {
+            originalPositions.set(d.id, d.parentElement);
+        });
+
+        // Simple audio generation
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            if (type === 'correct') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 0.5);
+            } else if (type === 'wrong') {
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 0.3);
+            } else if (type === 'win') {
+                 oscillator.type = 'triangle';
+                 oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+                 gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                 setTimeout(() => oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime), 100); // E5
+                 setTimeout(() => oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime), 200); // G5
+                 gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 0.5);
+            }
+             oscillator.start();
+             oscillator.stop(audioContext.currentTime + 0.5);
+        }
+        
+        function updateScore(points) {
+            score += points;
+            scoreEl.textContent = score;
+        }
+
+        function startGame() {
+            modal.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+            initAudio();
+            resetGame();
+            timerInterval = setInterval(() => {
+                timer--;
+                timerEl.textContent = timer;
+                if (timer <= 0) {
+                    endGame(false);
+                }
+            }, 1000);
+        }
+        
+        function endGame(isWin) {
+            clearInterval(timerInterval);
+            modal.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+            if(isWin) {
+                modalTitle.textContent = 'Chiến Thắng!';
+                modalText.textContent = `Tuyệt vời! Bạn đã hoàn thành thử thách với số điểm ${score}. Bạn thực sự là một nhà chiến lược tài ba!`;
+                playSound('win');
+            } else {
+                 modalTitle.textContent = 'Hết Giờ!';
+                 modalText.textContent = `Thời gian đã hết! Điểm số cuối cùng của bạn là ${score}. Hãy thử lại để cải thiện nhé!`;
+                 playSound('wrong');
+            }
+            startResetButton.textContent = "Chơi Lại";
+        }
+
+        function resetGame() {
+            score = 0;
+            timer = 60;
+            correctMatches = 0;
+            updateScore(0);
+            timerEl.textContent = timer;
+
+            dropZones.forEach(zone => {
+                zone.querySelector('.dropped-items').innerHTML = '';
+            });
+
+            draggables.forEach(draggable => {
+                draggable.style.cursor = 'grab';
+                draggable.setAttribute('draggable', 'true');
+                originalPositions.get(draggable.id).appendChild(draggable);
+            });
+        }
+        
+        startResetButton.addEventListener('click', startGame);
+
+        draggables.forEach(draggable => {
+            draggable.addEventListener('dragstart', () => draggable.classList.add('dragging'));
+            draggable.addEventListener('dragend', () => draggable.classList.remove('dragging'));
+        });
+
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+            zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('over');
+                const draggable = document.querySelector('.dragging');
+                if (!draggable || zone.querySelector('.draggable-item')) return;
+
+                const droppedItemsContainer = zone.querySelector('.dropped-items');
+                
+                if (draggable.dataset.goal === zone.dataset.goal) {
+                    draggable.setAttribute('draggable', 'false');
+                    droppedItemsContainer.appendChild(draggable);
+                    updateScore(100);
+                    playSound('correct');
+                    correctMatches++;
+                    if (correctMatches === 3) {
+                        endGame(true);
+                    }
+                } else {
+                    updateScore(-25);
+                    playSound('wrong');
+                    draggable.classList.add('shake-error');
+                    setTimeout(() => draggable.classList.remove('shake-error'), 500);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+
